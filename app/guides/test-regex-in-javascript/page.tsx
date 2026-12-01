@@ -54,6 +54,11 @@ const FLAGS: { flag: string; meaning: ReactNode; example: ReactNode }[] = [
     example: <><C>{"\\p{L}+"}</C> with <C>g</C> on <C>{"héllo wörld 123"}</C> finds both words only with <C>u</C>, and nothing without it. And <C>.</C> with <C>g</C> on <C>{"a😀"}</C> gives 3 matches without <C>u</C> (the emoji is split in two) and 2 with it.</>,
   },
   {
+    flag: "v",
+    meaning: <>Unicode sets: set operations inside a character class, plus string properties</>,
+    example: <><C>{"[\\p{L}--[a-z]]"}</C> with <C>v</C> finds <C>É</C> in <C>{"abcÉf"}</C> (letters minus lowercase ASCII), and <C>{"\\p{RGI_Emoji}"}</C> matches one whole emoji sequence. <C>v</C> supersedes <C>u</C> and cannot be combined with it.</>,
+  },
+  {
     flag: "y",
     meaning: "Sticky: a match must start exactly where the search position is",
     example: <><C>{"\\d+"}</C> finds <C>123</C> in <C>{"123 456"}</C> but nothing in <C>x123</C>. With <C>gy</C> the tester lists <C>123</C> and stops at the space.</>,
