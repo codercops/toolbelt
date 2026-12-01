@@ -1,31 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useDeferredValue, useMemo, useState } from "react";
 import { CopyButton } from "@/components/shared/CopyButton";
 import {
   DIFF_INPUT_LIMIT,
-  detectLineEndings,
   diffLines,
   diffWords,
+  pairChangedLines,
   unifiedDiff,
   type DiffLine,
-  type LineEnding,
+  type DiffResult,
   type WordDiff,
 } from "@/lib/text-diff";
 
-const ENDING_LABEL: Record<Exclude<LineEnding, "none">, string> = {
-  lf: "LF",
-  crlf: "CRLF",
-  mixed: "mixed",
-};
-
-function endingNote(original: LineEnding, changed: LineEnding): string | null {
-  if (original === "none" || changed === "none" || original === changed) return null;
-  return (
-    `Line endings differ: Original uses ${ENDING_LABEL[original]}, Changed uses ${ENDING_LABEL[changed]}. ` +
-    "CRLF and LF count as the same ending, so no line is marked changed for that alone."
-  );
-}
+// Rows are cheap until there are thousands of them, so only the first 500
+// render; the unified diff below still shows every change.
+const MAX_DISPLAYED_LINES = 500;
 
 function rowTint(type: DiffLine["type"]): string | undefined {
   if (type === "removed") return "color-mix(in srgb, var(--rose) 10%, transparent)";
@@ -52,43 +42,65 @@ function DiffText({ line, words }: { line: DiffLine; words?: WordDiff[] }) {
   );
 }
 
+// Whether the row for `line` is the last line of its file and that file has
+// no trailing newline: the row needs a "\ No newline at end of file" marker
+// under it, like the unified diff shows. Without it, a removed "b" and an
+// added "b" look identical.
+function showsNoNewlineMarker(
+  line: DiffLine,
+  result: DiffResult,
+  totalOriginal: number,
+  totalChanged: number
+): boolean {
+  const isLastOriginal = line.originalLine !== undefined && line.originalLine === totalOriginal;
+  const isLastChanged = line.changedLine !== undefined && line.changedLine === totalChanged;
+  return (
+    (isLastOriginal && !result.originalEndsWithNewline) ||
+    (isLastChanged && !result.changedEndsWithNewline)
+  );
+}
+
 export function TextDiffClient() {
   const [original, setOriginal] = useState("");
   const [changed, setChanged] = useState("");
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
   const [ignoreCase, setIgnoreCase] = useState(false);
 
+  // The diff is deferred so typing in a large paste never blocks the caret.
+  const deferredOriginal = useDeferredValue(original);
+  const deferredChanged = useDeferredValue(changed);
+
   const result = useMemo(
-    () => diffLines(original, changed, { ignoreWhitespace, ignoreCase }),
-    [original, changed, ignoreWhitespace, ignoreCase]
+    () => diffLines(deferredOriginal, deferredChanged, { ignoreWhitespace, ignoreCase }),
+    [deferredOriginal, deferredChanged, ignoreWhitespace, ignoreCase]
   );
   const unified = useMemo(() => unifiedDiff(result), [result]);
-  const note = endingNote(detectLineEndings(original), detectLineEndings(changed));
 
-  // Word-level highlights for a removed line directly followed by an added
-  // line: the pair is one changed line, so show what changed inside it.
+  // Word-level highlights for a removed line and the added line that replaced
+  // it: the pair is one changed line, so show what changed inside it. Blocks
+  // with unequal removed/added counts get no pairs (see pairChangedLines).
   const wordHighlights = useMemo(() => {
     const map = new Map<number, WordDiff[]>();
-    for (let i = 0; i + 1 < result.lines.length; i++) {
-      const first = result.lines[i];
-      const second = result.lines[i + 1];
-      if (first.type === "removed" && second.type === "added") {
-        const words = diffWords(first.text, second.text);
-        map.set(i, words.filter((word) => word.type !== "added"));
-        map.set(i + 1, words.filter((word) => word.type !== "removed"));
-      }
+    for (const [removedIndex, addedIndex] of pairChangedLines(result.lines)) {
+      const words = diffWords(result.lines[removedIndex].text, result.lines[addedIndex].text);
+      map.set(removedIndex, words.filter((word) => word.type !== "added"));
+      map.set(addedIndex, words.filter((word) => word.type !== "removed"));
     }
     return map;
   }, [result]);
 
   const hasInput = original.length > 0 || changed.length > 0;
   const identical = hasInput && result.errors.length === 0 && result.added === 0 && result.removed === 0;
+  const totalOriginal = result.equal + result.removed;
+  const totalChanged = result.equal + result.added;
+  const visibleLines = result.lines.slice(0, MAX_DISPLAYED_LINES);
+  const truncated = result.lines.length > MAX_DISPLAYED_LINES;
 
   return (
     <section className="mx-auto max-w-7xl w-full px-4 sm:px-6 pb-10 space-y-4">
       <div className="card p-4 space-y-4">
         <p className="text-sm text-[var(--fg-muted)]">
-          Two texts are compared line by line, in your browser only. Limit: {DIFF_INPUT_LIMIT.toLocaleString("en-US")} characters per input.
+          Two texts are compared line by line, in your browser only. Limit: {DIFF_INPUT_LIMIT.toLocaleString("en-US")} characters per input and {MAX_DISPLAYED_LINES} displayed lines.
         </p>
         <div className="flex flex-wrap gap-4 items-center">
           <label className="flex items-center gap-2 text-sm text-[var(--fg)]">
@@ -144,7 +156,6 @@ export function TextDiffClient() {
             />
           </div>
         </div>
-        {note && <p role="status" className="text-sm text-[var(--fg-muted)]">{note}</p>}
         {result.errors.length > 0 && (
           <div role="alert">
             {result.errors.map((error) => (
@@ -172,43 +183,63 @@ export function TextDiffClient() {
                 </>
               )}
             </p>
+            {result.approximate && (
+              <p role="status" className="text-sm text-[var(--fg-muted)]">
+                Approximate diff: the changes are too scattered to compute exactly, so some unchanged lines may be shown as changed.
+              </p>
+            )}
+            {!identical && truncated && (
+              <p role="status" className="text-sm text-[var(--fg-muted)]">
+                Results truncated: only the first {MAX_DISPLAYED_LINES} lines are displayed.
+              </p>
+            )}
             {!identical && (
               <div className="max-h-[460px] overflow-auto rounded-md border border-[var(--hairline)]">
-                {result.lines.map((line, i) => (
-                  <div
-                    key={`${line.originalLine ?? ""}-${line.changedLine ?? ""}-${i}`}
-                    className="flex gap-2 px-2 py-0.5 font-mono text-[13px] leading-[1.7] text-[var(--fg)]"
-                    style={{ background: rowTint(line.type) }}
-                  >
-                    <span aria-hidden="true" className="w-8 shrink-0 text-right text-[var(--fg-muted)]">
-                      {line.originalLine ?? ""}
-                    </span>
-                    <span aria-hidden="true" className="w-8 shrink-0 text-right text-[var(--fg-muted)]">
-                      {line.changedLine ?? ""}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={
-                        line.type === "added"
-                          ? "w-4 shrink-0 text-center text-[var(--cyan)]"
-                          : line.type === "removed"
-                            ? "w-4 shrink-0 text-center text-[var(--rose)]"
-                            : "w-4 shrink-0 text-center text-[var(--fg-muted)]"
-                      }
+                {visibleLines.map((line, i) => (
+                  <Fragment key={`${line.originalLine ?? ""}-${line.changedLine ?? ""}-${i}`}>
+                    <div
+                      className="flex gap-2 px-2 py-0.5 font-mono text-[13px] leading-[1.7] text-[var(--fg)]"
+                      style={{ background: rowTint(line.type) }}
                     >
-                      {line.type === "added" ? "+" : line.type === "removed" ? "-" : " "}
-                    </span>
-                    <span className="sr-only">
-                      {line.type === "added"
-                        ? `Added line ${line.changedLine}: `
-                        : line.type === "removed"
-                          ? `Removed line ${line.originalLine}: `
-                          : `Line ${line.originalLine}: `}
-                    </span>
-                    <code className="whitespace-pre-wrap break-all flex-1">
-                      <DiffText line={line} words={wordHighlights.get(i)} />
-                    </code>
-                  </div>
+                      <span aria-hidden="true" className="w-8 shrink-0 text-right text-[var(--fg-muted)]">
+                        {line.originalLine ?? ""}
+                      </span>
+                      <span aria-hidden="true" className="w-8 shrink-0 text-right text-[var(--fg-muted)]">
+                        {line.changedLine ?? ""}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={
+                          line.type === "added" || line.type === "removed"
+                            ? "w-4 shrink-0 text-center text-[var(--fg)]"
+                            : "w-4 shrink-0 text-center text-[var(--fg-muted)]"
+                        }
+                      >
+                        {line.type === "added" ? "+" : line.type === "removed" ? "-" : " "}
+                      </span>
+                      <span className="sr-only">
+                        {line.type === "added"
+                          ? `Added line ${line.changedLine}: `
+                          : line.type === "removed"
+                            ? `Removed line ${line.originalLine}: `
+                            : `Line ${line.originalLine}: `}
+                      </span>
+                      <code className="whitespace-pre-wrap break-all flex-1">
+                        <DiffText line={line} words={wordHighlights.get(i)} />
+                      </code>
+                    </div>
+                    {showsNoNewlineMarker(line, result, totalOriginal, totalChanged) && (
+                      <div
+                        aria-hidden="true"
+                        className="flex gap-2 px-2 py-0.5 font-mono text-[13px] leading-[1.7] text-[var(--fg-muted)]"
+                      >
+                        <span className="w-8 shrink-0" />
+                        <span className="w-8 shrink-0" />
+                        <span className="w-4 shrink-0" />
+                        <code className="whitespace-pre-wrap break-all flex-1">\ No newline at end of file</code>
+                      </div>
+                    )}
+                  </Fragment>
                 ))}
               </div>
             )}

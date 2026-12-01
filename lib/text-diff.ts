@@ -23,14 +23,16 @@ export interface DiffResult {
   errors: string[];
   originalEndsWithNewline: boolean;
   changedEndsWithNewline: boolean;
+  /** True when the edit distance exceeded MAX_TRACE_DISTANCE and the result
+   *  is the coarse remove-all / add-all fallback, so unchanged lines may be
+   *  reported as changed. */
+  approximate: boolean;
 }
 
 export interface DiffOptions {
   ignoreWhitespace?: boolean;
   ignoreCase?: boolean;
 }
-
-export type LineEnding = "lf" | "crlf" | "mixed" | "none";
 
 // Memory guard for the V-array trace: the trace holds about (D + 1)^2 entries,
 // so a near-total rewrite of a long file falls back to a single remove-all /
@@ -46,19 +48,12 @@ function splitLines(text: string): { lines: string[]; endsWithNewline: boolean }
   return { lines: parts, endsWithNewline };
 }
 
-export function detectLineEndings(text: string): LineEnding {
-  const hasCrlf = text.includes("\r\n");
-  const hasLf = text.replace(/\r\n/g, "").includes("\n");
-  if (hasCrlf && hasLf) return "mixed";
-  if (hasCrlf) return "crlf";
-  if (hasLf) return "lf";
-  return "none";
-}
-
 function comparisonKey(line: string, options: DiffOptions): string {
   let key = line;
-  // Match diff -b: runs of whitespace count as one space, edges are ignored.
-  if (options.ignoreWhitespace) key = key.replace(/\s+/g, " ").trim();
+  // Match diff -w: all whitespace is ignored, so "f(a, b)" matches "f(a,b)"
+  // and "  beta" matches "beta". (diff -b only collapses whitespace runs,
+  // so it still reports those as changed.)
+  if (options.ignoreWhitespace) key = key.replace(/\s+/g, "");
   if (options.ignoreCase) key = key.toLowerCase();
   return key;
 }
@@ -71,12 +66,18 @@ interface EditOp {
 
 // Myers' greedy algorithm. `a` and `b` are the sequences to compare (already
 // reduced to comparison keys). Returns the minimal edit script, or a coarse
-// remove-all / add-all script when the edit distance exceeds the trace cap.
-function myersOps(a: string[], b: string[]): EditOp[] {
+// remove-all / add-all script when the edit distance exceeds the trace cap,
+// with `approximate` set so the caller can say so. The ops are built back to
+// front, so they are pushed and reversed once instead of unshifted: unshifting
+// each op is quadratic in the op count and freezes the page on long lines
+// (see diffWords).
+function myersOps(a: string[], b: string[]): { ops: EditOp[]; approximate: boolean } {
   const n = a.length;
   const m = b.length;
-  if (n === 0) return b.map((_, i) => ({ type: "added" as const, aIndex: -1, bIndex: i }));
-  if (m === 0) return a.map((_, i) => ({ type: "removed" as const, aIndex: i, bIndex: -1 }));
+  if (n === 0)
+    return { ops: b.map((_, i) => ({ type: "added" as const, aIndex: -1, bIndex: i })), approximate: false };
+  if (m === 0)
+    return { ops: a.map((_, i) => ({ type: "removed" as const, aIndex: i, bIndex: -1 })), approximate: false };
 
   const max = n + m;
   const offset = max;
@@ -86,10 +87,13 @@ function myersOps(a: string[], b: string[]): EditOp[] {
 
   for (let d = 0; d <= max; d++) {
     if (d > MAX_TRACE_DISTANCE) {
-      return [
-        ...a.map((_, i) => ({ type: "removed" as const, aIndex: i, bIndex: -1 })),
-        ...b.map((_, i) => ({ type: "added" as const, aIndex: -1, bIndex: i })),
-      ];
+      return {
+        ops: [
+          ...a.map((_, i) => ({ type: "removed" as const, aIndex: i, bIndex: -1 })),
+          ...b.map((_, i) => ({ type: "added" as const, aIndex: -1, bIndex: i })),
+        ],
+        approximate: true,
+      };
     }
     const vd = new Int32Array(2 * d + 1);
     let done = false;
@@ -128,24 +132,25 @@ function myersOps(a: string[], b: string[]): EditOp[] {
     const prevX = vPrev[prevK + d - 1];
     const prevY = prevX - prevK;
     while (x > prevX && y > prevY) {
-      ops.unshift({ type: "equal", aIndex: x - 1, bIndex: y - 1 });
+      ops.push({ type: "equal", aIndex: x - 1, bIndex: y - 1 });
       x--;
       y--;
     }
     if (x === prevX) {
-      ops.unshift({ type: "added", aIndex: -1, bIndex: y - 1 });
+      ops.push({ type: "added", aIndex: -1, bIndex: y - 1 });
       y--;
     } else {
-      ops.unshift({ type: "removed", aIndex: x - 1, bIndex: -1 });
+      ops.push({ type: "removed", aIndex: x - 1, bIndex: -1 });
       x--;
     }
   }
   while (x > 0 && y > 0) {
-    ops.unshift({ type: "equal", aIndex: x - 1, bIndex: y - 1 });
+    ops.push({ type: "equal", aIndex: x - 1, bIndex: y - 1 });
     x--;
     y--;
   }
-  return orderRemovalsFirst(ops);
+  ops.reverse();
+  return { ops: orderRemovalsFirst(ops), approximate: false };
 }
 
 // Within each maximal run of changed lines, list every removal before every
@@ -170,6 +175,37 @@ function orderRemovalsFirst(ops: EditOp[]): EditOp[] {
   return out;
 }
 
+// Pairs a removed line with the added line that replaced it, so word
+// highlights compare the lines that actually changed into each other. Within
+// each maximal run of changed lines, the first removal pairs with the first
+// addition, the second with the second, and so on — but only when the run has
+// the same number of removals and additions. With unequal counts there is no
+// obvious partner for any line, so the run gets no pairs. Returns a map from
+// the removed line's index to the added line's index in `lines`.
+export function pairChangedLines(lines: DiffLine[]): Map<number, number> {
+  const pairs = new Map<number, number>();
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i].type === "equal") {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < lines.length && lines[j].type !== "equal") j++;
+    const removed: number[] = [];
+    const added: number[] = [];
+    for (let k = i; k < j; k++) {
+      if (lines[k].type === "removed") removed.push(k);
+      else added.push(k);
+    }
+    if (removed.length === added.length) {
+      removed.forEach((removedIndex, k) => pairs.set(removedIndex, added[k]));
+    }
+    i = j;
+  }
+  return pairs;
+}
+
 export function diffLines(original: string, changed: string, options: DiffOptions = {}): DiffResult {
   const errors: string[] = [];
   if (original.length > DIFF_INPUT_LIMIT) {
@@ -189,6 +225,7 @@ export function diffLines(original: string, changed: string, options: DiffOption
       errors,
       originalEndsWithNewline,
       changedEndsWithNewline,
+      approximate: false,
     };
   }
 
@@ -216,7 +253,7 @@ export function diffLines(original: string, changed: string, options: DiffOption
     suffix++;
   }
 
-  const midOps = myersOps(
+  const { ops: midOps, approximate } = myersOps(
     aKeys.slice(prefix, aKeys.length - suffix),
     bKeys.slice(prefix, bKeys.length - suffix)
   );
@@ -254,6 +291,7 @@ export function diffLines(original: string, changed: string, options: DiffOption
     errors,
     originalEndsWithNewline,
     changedEndsWithNewline,
+    approximate,
   };
 }
 
@@ -333,12 +371,14 @@ export interface WordDiff {
 }
 
 // Word-level diff for in-line highlighting inside a changed line. Tokens are
-// words, whitespace runs, or single symbols, so emoji stay whole code points.
+// Unicode letter/mark/number runs, whitespace runs, or single symbols, so
+// emoji stay whole code points and a combining accent stays with its base
+// letter. (\w is ASCII-only even with the u flag, so it would split both.)
 export function diffWords(a: string, b: string): WordDiff[] {
-  const tokenize = (text: string): string[] => text.match(/\w+|\s+|./gu) ?? [];
+  const tokenize = (text: string): string[] => text.match(/[\p{L}\p{M}\p{N}_]+|\s+|./gu) ?? [];
   const aTokens = tokenize(a);
   const bTokens = tokenize(b);
-  const ops = myersOps(aTokens, bTokens);
+  const { ops } = myersOps(aTokens, bTokens);
   const out: WordDiff[] = [];
   for (const op of ops) {
     const text = op.type === "added" ? bTokens[op.bIndex] : aTokens[op.aIndex];

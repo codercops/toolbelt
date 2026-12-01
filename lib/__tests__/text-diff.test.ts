@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DIFF_INPUT_LIMIT,
-  detectLineEndings,
   diffLines,
   diffWords,
+  pairChangedLines,
   unifiedDiff,
 } from "../text-diff";
 
@@ -85,10 +85,6 @@ describe("diffLines", () => {
     expect(result.added).toBe(0);
     expect(result.removed).toBe(0);
     expect(result.equal).toBe(3);
-    expect(detectLineEndings("alpha\r\nbeta\r\n")).toBe("crlf");
-    expect(detectLineEndings("alpha\nbeta\n")).toBe("lf");
-    expect(detectLineEndings("")).toBe("none");
-    expect(detectLineEndings("alpha\r\nbeta\n")).toBe("mixed");
   });
 
   it("ignores whitespace differences when asked", () => {
@@ -97,6 +93,12 @@ describe("diffLines", () => {
     expect(result.removed).toBe(0);
     expect(result.lines[1]).toMatchObject({ type: "equal", text: "  beta  " });
     expect(diffLines("alpha\n  beta  \ngamma", "alpha\nbeta\ngamma").removed).toBe(1);
+  });
+
+  it("ignores all whitespace when asked, like diff -w", () => {
+    expect(diffLines("f(a,b)", "f(a, b)", { ignoreWhitespace: true }).removed).toBe(0);
+    expect(diffLines("  beta", "beta", { ignoreWhitespace: true }).removed).toBe(0);
+    expect(diffLines("f(a,b)", "f(a, b)").removed).toBe(1);
   });
 
   it("ignores case differences when asked", () => {
@@ -131,6 +133,43 @@ describe("diffLines", () => {
     expect(result.removed).toBe(2);
     expect(result.added).toBe(0);
     expect(result.equal).toBe(2);
+  });
+
+  it("flags the fallback when the edit distance exceeds the trace cap", () => {
+    const lines = Array.from({ length: 5000 }, (_, i) => `line ${i + 1}`);
+    const changed = [...lines];
+    for (let i = 3; i < 5000; i += 4) changed[i] = `line ${i + 1} changed`;
+    const result = diffLines(`${lines.join("\n")}\n`, `${changed.join("\n")}\n`);
+    expect(result.approximate).toBe(true);
+    expect(result.added).toBe(4997);
+    expect(result.removed).toBe(4997);
+  });
+
+  it("does not flag a small scattered diff as approximate", () => {
+    const result = diffLines("a\nb\nc\nd", "a\nB\nc\nD");
+    expect(result.approximate).toBe(false);
+    expect(result.added).toBe(2);
+    expect(result.removed).toBe(2);
+  });
+});
+
+describe("pairChangedLines", () => {
+  it("pairs changed lines in order when a block has equal counts", () => {
+    const { lines } = diffLines("name=alice\nport=80\n", "name=bob\nport=8080\n");
+    expect([...pairChangedLines(lines)]).toEqual([
+      [0, 2],
+      [1, 3],
+    ]);
+  });
+
+  it("pairs a single changed line", () => {
+    const { lines } = diffLines("alpha\nbeta\ngamma", "alpha\nBETA\ngamma");
+    expect([...pairChangedLines(lines)]).toEqual([[1, 2]]);
+  });
+
+  it("skips blocks with unequal removed and added counts", () => {
+    const { lines } = diffLines("a\nb\nc", "a\nB\nC\nD");
+    expect([...pairChangedLines(lines)]).toEqual([]);
   });
 });
 
@@ -169,6 +208,29 @@ describe("unifiedDiff", () => {
     expect(unifiedDiff(diffLines("a\nb", "a\nb\n"))).toBe(expected);
   });
 
+  it("keeps the newline in the key when Ignore whitespace is on", () => {
+    const result = diffLines("a\nb", "a\nb\nc\n", { ignoreWhitespace: true });
+    expect(result.lines).toEqual([
+      { type: "equal", text: "a", originalLine: 1, changedLine: 1 },
+      { type: "removed", text: "b", originalLine: 2 },
+      { type: "added", text: "b", changedLine: 2 },
+      { type: "added", text: "c", changedLine: 3 },
+    ]);
+    expect(unifiedDiff(result)).toBe(
+      [
+        "--- original",
+        "+++ changed",
+        "@@ -1,2 +1,3 @@",
+        " a",
+        "-b",
+        "\\ No newline at end of file",
+        "+b",
+        "+c",
+        "",
+      ].join("\n")
+    );
+  });
+
   it("renders an empty file against a one-line file like diff -u", () => {
     const expected = ["--- original", "+++ changed", "@@ -0,0 +1 @@", "+x", ""].join("\n");
     expect(unifiedDiff(diffLines("", "x\n"))).toBe(expected);
@@ -204,5 +266,37 @@ describe("diffWords", () => {
       { type: "added", text: "🎉" },
       { type: "equal", text: "!" },
     ]);
+  });
+
+  it("keeps a combining accent with its base letter", () => {
+    expect(diffWords("café", "cafe")).toEqual([
+      { type: "removed", text: "café" },
+      { type: "added", text: "cafe" },
+    ]);
+  });
+
+  it("keeps a Devanagari word whole", () => {
+    expect(diffWords("नमस्ते", "नमस्ता")).toEqual([
+      { type: "removed", text: "नमस्ते" },
+      { type: "added", text: "नमस्ता" },
+    ]);
+  });
+
+  it("diffs a long single line quickly", () => {
+    // A ~407k-character minified JSON line is ~150k tokens; building the edit
+    // script with unshift took ~3.8 s on this machine, push plus one reverse()
+    // takes under a second. The 2 s bound keeps the test stable on slow
+    // runners while still failing on the old quadratic code.
+    const segment = (v: number) => `{"k${v}":${v},"x":"${"y".repeat(20)}"}`;
+    const aParts: string[] = [];
+    const bParts: string[] = [];
+    for (let i = 0; i < 9800; i++) {
+      aParts.push(segment(i));
+      bParts.push(segment(i === 4900 ? 999999 : i));
+    }
+    const start = performance.now();
+    const words = diffWords(`[${aParts.join(",")}]`, `[${bParts.join(",")}]`);
+    expect(performance.now() - start).toBeLessThan(2000);
+    expect(words.some((word) => word.type === "removed" && word.text.includes("4900"))).toBe(true);
   });
 });

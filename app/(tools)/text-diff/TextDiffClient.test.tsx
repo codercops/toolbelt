@@ -39,10 +39,34 @@ describe("TextDiffClient", () => {
     expect(screen.getByText("Texts are identical")).toBeInTheDocument();
   });
 
-  it("notes when the two inputs use different line endings", () => {
-    typeBoth("alpha\r\nbeta\r\n", "alpha\nbeta\n");
-    expect(screen.getByText("Texts are identical")).toBeInTheDocument();
-    expect(screen.getByText(/Line endings differ: Original uses CRLF, Changed uses LF/)).toBeInTheDocument();
+  it("highlights the matching words when two lines in a row change", async () => {
+    typeBoth("name=alice\nport=80\n", "name=bob\nport=8080\n");
+    // The diff renders from useDeferredValue, so await the deferred commit.
+    await screen.findByText("alice");
+    expect(screen.getByText("bob")).toBeInTheDocument();
+    expect(screen.getByText("80")).toBeInTheDocument();
+    expect(screen.getByText("8080")).toBeInTheDocument();
+  });
+
+  it("caps the rendered rows at 500 with a note", async () => {
+    const changed = Array.from({ length: 600 }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+    typeBoth("", changed);
+    await screen.findByText("Results truncated: only the first 500 lines are displayed.");
+    expect(screen.getByText("line 500")).toBeInTheDocument();
+    expect(screen.queryByText("line 501")).not.toBeInTheDocument();
+  });
+
+  it("shows the missing-newline marker under the row without a trailing newline", async () => {
+    typeBoth("a\nb", "a\nb\n");
+    await screen.findByText("\\ No newline at end of file");
+  });
+
+  it("notes when the diff is approximate", async () => {
+    const lines = Array.from({ length: 5000 }, (_, i) => `line ${i + 1}`);
+    const changed = [...lines];
+    for (let i = 3; i < 5000; i += 4) changed[i] = `line ${i + 1} changed`;
+    typeBoth(`${lines.join("\n")}\n`, `${changed.join("\n")}\n`);
+    await screen.findByText(/Approximate diff: the changes are too scattered/, undefined, { timeout: 10000 });
   });
 
   it("shows the limit message instead of a diff for oversized input", () => {

@@ -905,11 +905,11 @@ export const TOOLS: Tool[] = [
       },
       {
         q: "What is the unified diff for?",
-        a: "It renders the changes in the same format as diff -u, with --- and +++ headers and @@ hunks, so you can save it as a .patch file and apply it with patch or git apply.",
+        a: "It renders the changes in the same format as diff -u, with --- and +++ headers and @@ hunks, so you can save it as a .patch file and apply it with patch or git apply. The headers say original and changed, not a file path: patch applies it to a file by name, but git apply needs the path in the headers, so replace them with --- a/<file> and +++ b/<file> first. The patch always uses LF line endings, so neither command applies it cleanly to a CRLF file.",
       },
       {
         q: "How are CRLF and LF line endings handled?",
-        a: "CRLF and LF count as the same line ending, so text copied from Windows does not show every line as changed. A note appears when the two inputs use different endings.",
+        a: "CRLF and LF count as the same line ending, so text copied from Windows does not show every line as changed.",
       },
       {
         q: "What is the input limit?",
