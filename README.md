@@ -105,6 +105,11 @@ A developer's toolbelt: fast, privacy-first browser tools. Everything runs clien
       <a href="https://tools.codercops.com/gst-invoice-generator"><img src="./.github/assets/og-gst-invoice-generator.png" alt="GST Invoice Generator"></a>
     </td>
   </tr>
+  <tr>
+    <td width="50%">
+      <a href="https://tools.codercops.com/text-diff"><img src="./.github/assets/og-text-diff.png" alt="Text Diff Checker"></a>
+    </td>
+  </tr>
 </table>
 
 - **[JSON formatter and validator](https://tools.codercops.com/json-formatter).** Format, minify, validate, collapsible tree view, and JSON to CSV / TypeScript / YAML / XML / query string. Large numbers are preserved losslessly.
@@ -123,6 +128,7 @@ A developer's toolbelt: fast, privacy-first browser tools. Everything runs clien
 - **[Markdown live preview](https://tools.codercops.com/markdown-preview).** Write GitHub-flavored Markdown with a sanitized live HTML preview, syntax-highlighted code, stats, and export tools.
 - **[Unicode & invisible character inspector](https://tools.codercops.com/unicode-inspector).** Inspect text code points, expose invisible and control characters, view UTF-8 and UTF-16 encodings, and preview NFC/NFD normalization.
 - **[GST invoice generator](https://tools.codercops.com/gst-invoice-generator).** GST tax invoices for India: GSTIN check digits, HSN/SAC codes, place of supply, the CGST + SGST, UTGST or IGST split, exports under LUT, reverse charge and the amount in words, as an A4 PDF saved locally.
+- **[Text diff checker](https://tools.codercops.com/text-diff).** Compare two texts line by line with word-level changes, ignore whitespace or case, and a unified diff you can copy as a patch.
 
 ## Why it exists
 
