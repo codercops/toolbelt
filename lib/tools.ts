@@ -873,6 +873,59 @@ export const TOOLS: Tool[] = [
     },
     sitemapPriority: 0.9,
   },
+  {
+    slug: "text-diff",
+    path: "/text-diff",
+    title: "Text Diff Checker",
+    tagline: "Diff",
+    cardDescription:
+      "Compare two texts line by line. Added and removed lines, word-level changes, and a unified diff you can copy as a patch.",
+    features: ["Line diff", "Word changes", "Ignore whitespace", "Unified diff"],
+    accentVar: "--green",
+    accentHex: "#3FDD6B",
+    metaTitle: "Text Diff Checker - Compare Text Online",
+    metaDescription:
+      "Free online text diff checker. Compare two texts line by line with word-level changes, ignore whitespace or case, and copy a unified diff. All in your browser.",
+    ogTitle: "Text Diff Checker - CODERCOPS Tools",
+    ogDescription:
+      "Compare two texts line by line with word-level changes and a copyable unified diff. Runs entirely in your browser.",
+    heroBreadcrumb: "Line diff · Word changes · Unified diff",
+    heroHeading: "Text Diff Checker",
+    heroDim: "",
+    heroDescription:
+      "Paste two texts below to see what changed, line by line. All in your browser, nothing is uploaded.",
+    jsonLdName: "Text Diff Checker",
+    jsonLdDescription:
+      "Free online text diff checker for comparing two texts line by line, with word-level highlighting, ignore-whitespace and ignore-case options, and a unified diff output.",
+    applicationCategory: "DeveloperApplication",
+    faqs: [
+      {
+        q: "Is my text uploaded anywhere?",
+        a: "No. The diff runs locally in your browser. The text you paste never leaves your tab, is never sent to a server, and is never logged.",
+      },
+      {
+        q: "What is the unified diff for?",
+        a: "It renders the changes in the same format as diff -u, with --- and +++ headers and @@ hunks, so you can save it as a .patch file and apply it with patch or git apply. The headers say original and changed, not a file path: patch applies it to a file by name, but git apply needs the path in the headers, so replace them with --- a/<file> and +++ b/<file> first. The patch always uses LF line endings, so neither command applies it cleanly to a CRLF file.",
+      },
+      {
+        q: "How are CRLF and LF line endings handled?",
+        a: "CRLF and LF count as the same line ending, so text copied from Windows does not show every line as changed.",
+      },
+      {
+        q: "What is the input limit?",
+        a: "Each input is limited to 500,000 characters, like the JSON diff. Past the limit the tool shows a message instead of running the diff, so the page stays responsive.",
+      },
+    ],
+    cta: {
+      headline: "Need a diff view inside your product?",
+      sub: "CODERCOPS builds developer tools, data pipelines, and full-stack applications for startups and businesses.",
+      primaryLabel: "View our work",
+      primaryHref: CTA_PROJECTS,
+      secondaryLabel: "Get a free quote",
+      secondaryHref: CTA_CONTACT,
+    },
+    sitemapPriority: 0.9,
+  },
 ];
 
 export function getTool(slug: string): Tool | undefined {
