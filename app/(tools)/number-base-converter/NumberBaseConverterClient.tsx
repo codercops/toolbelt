@@ -5,6 +5,7 @@ import { CopyButton } from "@/components/shared/CopyButton";
 import { useRegisterCommands } from "@/components/shared/CommandPalette";
 import {
   formatInteger,
+  fromTwosComplement,
   MAX_BASE,
   MIN_BASE,
   parseInteger,
@@ -88,15 +89,30 @@ export function NumberBaseConverterClient() {
   const format = (b: number, groupSize: number) =>
     value === undefined ? "" : formatInteger(value, b, { uppercase, groupSize: group ? groupSize : undefined });
 
-  const twos = useMemo((): { binary: string; hex: string } | { error: string } | null => {
+  const twos = useMemo(() => {
     if (value === undefined) return null;
+    let binary: string | undefined;
+    let hex: string | undefined;
+    let error = "";
     try {
-      const binary = toTwosComplement(value, bits);
-      const hex = formatInteger(parseInteger(binary, 2), 16, { uppercase }).padStart(bits / 4, "0");
-      return { binary, hex };
+      binary = toTwosComplement(value, bits);
+      hex = formatInteger(parseInteger(binary, 2), 16, { uppercase }).padStart(bits / 4, "0");
     } catch (err) {
-      return { error: err instanceof Error ? err.message : "Doesn't fit in that width" };
+      error = err instanceof Error ? err.message : "Doesn't fit in that width";
     }
+
+    const limit = (BigInt(1) << BigInt(bits)) - BigInt(1);
+    let signed = "";
+    let signedPlaceholder = "";
+    if (value < BigInt(0)) {
+      signedPlaceholder = `Negative values have no unsigned ${bits}-bit bit pattern. Enter a value from 0 to ${limit}.`;
+    } else if (value > limit) {
+      signedPlaceholder = `This value needs more than ${bits} bits. Pick a wider width to read it as signed.`;
+    } else {
+      signed = fromTwosComplement(formatInteger(value, 2), bits).toString();
+    }
+
+    return { binary, hex, error, signed, signedPlaceholder };
   }, [value, bits, uppercase]);
 
   const groupBits = (digits: string, size: number) => (group ? digits.replace(new RegExp(`(.{${size}})(?=.)`, "g"), "$1_") : digits);
@@ -266,7 +282,7 @@ export function NumberBaseConverterClient() {
               ))}
             </select>
           </div>
-          {twos && "error" in twos ? (
+          {twos?.error ? (
             <p role="alert" className="rounded-xl border border-tint-rose-30 bg-tint-rose-5 p-3 text-sm text-[var(--rose)]">
               {twos.error}
             </p>
@@ -274,16 +290,21 @@ export function NumberBaseConverterClient() {
             <>
               <OutputCard
                 label={`Two's complement, ${bits}-bit binary`}
-                value={twos ? groupBits(twos.binary, 4) : ""}
+                value={twos?.binary ? groupBits(twos.binary, 4) : ""}
                 placeholder="Enter a number above"
               />
               <OutputCard
                 label={`Two's complement, ${bits}-bit hex`}
-                value={twos ? groupBits(twos.hex, 4) : ""}
+                value={twos?.hex ? groupBits(twos.hex, 4) : ""}
                 placeholder="Enter a number above"
               />
             </>
           )}
+          <OutputCard
+            label={`As a signed ${bits}-bit value`}
+            value={twos?.signed ?? ""}
+            placeholder={twos?.signedPlaceholder || "Enter a number above"}
+          />
         </div>
       </div>
     </section>
