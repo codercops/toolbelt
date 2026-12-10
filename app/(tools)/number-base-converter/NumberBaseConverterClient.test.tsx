@@ -86,7 +86,7 @@ describe("NumberBaseConverterClient", () => {
     typeNumber("-5");
 
     const value = signedValue(32);
-    expect(value).toMatch(/Negative values have no unsigned 32-bit bit pattern/);
+    expect(value).toMatch(/-5 is already signed\. Enter 0 to 4294967295 to read a bit pattern as signed\./);
     expect(value).not.toMatch(/^-?\d+$/);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

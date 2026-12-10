@@ -105,7 +105,7 @@ export function NumberBaseConverterClient() {
     let signed = "";
     let signedPlaceholder = "";
     if (value < BigInt(0)) {
-      signedPlaceholder = `Negative values have no unsigned ${bits}-bit bit pattern. Enter a value from 0 to ${limit}.`;
+      signedPlaceholder = `${value} is already signed. Enter 0 to ${limit} to read a bit pattern as signed.`;
     } else if (value > limit) {
       signedPlaceholder = `This value needs more than ${bits} bits. Pick a wider width to read it as signed.`;
     } else {
