@@ -54,6 +54,11 @@ const FLAGS: { flag: string; meaning: ReactNode; example: ReactNode }[] = [
     example: <><C>{"\\p{L}+"}</C> with <C>g</C> on <C>{"héllo wörld 123"}</C> finds both words only with <C>u</C>, and nothing without it. And <C>.</C> with <C>g</C> on <C>{"a😀"}</C> gives 3 matches without <C>u</C> (the emoji is split in two) and 2 with it.</>,
   },
   {
+    flag: "v",
+    meaning: <>Unicode sets: set operations inside a character class, plus string properties</>,
+    example: <><C>{"[\\p{L}--[a-z]]"}</C> with <C>v</C> finds <C>É</C> in <C>{"abcÉf"}</C> (letters minus lowercase ASCII), and <C>{"\\p{RGI_Emoji}"}</C> matches one whole emoji sequence. <C>v</C> supersedes <C>u</C> and cannot be combined with it.</>,
+  },
+  {
     flag: "y",
     meaning: "Sticky: a match must start exactly where the search position is",
     example: <><C>{"\\d+"}</C> finds <C>123</C> in <C>{"123 456"}</C> but nothing in <C>x123</C>. With <C>gy</C> the tester lists <C>123</C> and stops at the space.</>,
@@ -120,7 +125,7 @@ re.test("a"); // false, the search resumed after the first match`}</pre>
 
           <section>
             <h2 className={h2Class}>What do the regex flags do?</h2>
-            <p>Flags go after the closing slash, as in <code className={codeClass}>/hello/gi</code>, and in any order. The Regex Tester has a switch for six of them. Each example below is a pattern and text you can paste in to see the difference:</p>
+            <p>Flags go after the closing slash, as in <code className={codeClass}>/hello/gi</code>, and in any order. The Regex Tester has a switch for seven of them. Each example below is a pattern and text you can paste in to see the difference:</p>
             <div className={tableWrapClass}>
               <table className={tableClass}>
                 <thead className={theadClass}><tr><th className={thClass}>Flag</th><th className={thClass}>What it does</th><th className={thClass}>Try it</th></tr></thead>
@@ -131,7 +136,7 @@ re.test("a"); // false, the search resumed after the first match`}</pre>
                 </tbody>
               </table>
             </div>
-            <p className="mt-4">JavaScript has two more flags that the tester has no switch for: <code className={codeClass}>d</code>, which adds the start and end of each group to the result, and <code className={codeClass}>v</code>, an upgraded version of <code className={codeClass}>u</code>.</p>
+            <p className="mt-4">JavaScript has one more flag that the tester has no switch for: <code className={codeClass}>d</code>, which adds the start and end of each group to the result.</p>
           </section>
 
           <section>
@@ -174,7 +179,7 @@ m[1];          // "2026"`}</pre>
           <section>
             <h2 className={h2Class}>Why does a* give empty matches?</h2>
             <p>The <code className={codeClass}>*</code> means zero or more, so <code className={codeClass}>a*</code> can match an empty string anywhere there is no <code className={codeClass}>a</code>. On <code className={codeClass}>baaac</code> with the <code className={codeClass}>g</code> flag it finds four matches: an empty one at position 0, <code className={codeClass}>aaa</code> at 1 to 4, an empty one at 4 (before the <code className={codeClass}>c</code>) and an empty one at the end, 5. Replacing with <code className={codeClass}>X</code>, still with <code className={codeClass}>g</code>, gives <code className={codeClass}>XbXXcX</code>; without <code className={codeClass}>g</code> only the empty match at 0 is replaced, which gives <code className={codeClass}>Xbaaac</code>.</p>
-            <p className="mt-4">An empty match does not move the search forward, so the engine has to step past it or it would find the same empty match forever. It advances by one UTF-16 code unit, or by one whole character when the <code className={codeClass}>u</code> flag is on. You can see the difference on an emoji: <code className={codeClass}>a*</code> with <code className={codeClass}>g</code> on <code className={codeClass}>😀</code> has three empty matches (at 0, 1 and 2, the middle one inside the character) and two with <code className={codeClass}>gu</code> (at 0 and 2).</p>
+            <p className="mt-4">An empty match does not move the search forward, so the engine has to step past it or it would find the same empty match forever. It advances by one UTF-16 code unit, or by one whole character when the <code className={codeClass}>u</code> or <code className={codeClass}>v</code> flag is on. You can see the difference on an emoji: <code className={codeClass}>a*</code> with <code className={codeClass}>g</code> on <code className={codeClass}>😀</code> has three empty matches (at 0, 1 and 2, the middle one inside the character) and two with <code className={codeClass}>gu</code> (at 0 and 2).</p>
             <p className="mt-4">The tester steps past empty matches the same way. It highlights only matches that have text, but the count includes the empty ones, and Match details lists each of them as <em>empty</em>. If you meant &quot;at least one <code className={codeClass}>a</code>&quot;, write <code className={codeClass}>a+</code>.</p>
           </section>
 
@@ -208,7 +213,7 @@ new RegExp(escapeRegExp("1+1=2?")).test("is 1+1=2? yes"); // true`}</pre>
             <h2 className={h2Class}>Try the Regex Tester</h2>
             <p>The <Link href="/regex-tester" className={linkClass}>Regex Tester</Link> runs everything above in your browser:</p>
             <ul className="mt-4 list-disc pl-6 space-y-2">
-              <li>Type the pattern in <strong className="text-[var(--fg)]">Pattern</strong> and switch the <code className={codeClass}>g i m s u y</code> flags on and off.</li>
+              <li>Type the pattern in <strong className="text-[var(--fg)]">Pattern</strong> and switch the <code className={codeClass}>g i m s u v y</code> flags on and off.</li>
               <li>Paste text into <strong className="text-[var(--fg)]">Test text</strong>. Matches are highlighted as you type, and the heading shows the count.</li>
               <li><strong className="text-[var(--fg)]">Match details</strong> lists each match with its position and its numbered and named groups.</li>
               <li>Type a replacement in <strong className="text-[var(--fg)]">Replace with</strong> and copy the <strong className="text-[var(--fg)]">Result</strong>.</li>
