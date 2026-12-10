@@ -58,7 +58,7 @@
     "@cfworker/json-schema": "^4.1.8",
     "@opennextjs/cloudflare": "^1.20.19",
     "clsx": "^2.1.1",
-    "dompurify": "^3.5.0",
+    "dompurify": "^3.5.1",
     "json5": "^2.2.3",
     "jsonpath-plus": "^10.4.0",
     "jspdf": "^4.2.1",
