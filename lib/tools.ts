@@ -510,7 +510,7 @@ export const TOOLS: Tool[] = [
       },
       {
         q: "How does two's complement work here?",
-        a: "Pick a width of 8, 16, 32 or 64 bits. A negative number is written as 2^width plus the value, so -1 in 8 bits is 11111111. If the number doesn't fit in a signed integer of that width, for example 128 in 8 bits, the tool says so instead of wrapping it around.",
+        a: "Pick a width of 8, 16, 32 or 64 bits. A negative number is written as 2^width plus the value, so -1 in 8 bits is 11111111. If the number doesn't fit in a signed integer of that width, for example 128 in 8 bits, the tool says so instead of wrapping it around. The same column reads the other way too: a bit pattern from 0 to 2^width - 1 is shown as the signed value it represents, so FFFFFFFF in 32 bits reads as -1.",
       },
       {
         q: "Is my input sent anywhere?",
