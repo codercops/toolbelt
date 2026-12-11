@@ -200,14 +200,65 @@ export function financialYear(iso: string): string {
 }
 
 /**
- * Next number after the highest saved one, keeping its prefix and padding.
- * With nothing saved yet it starts a series for the financial year of
- * `dateISO`: "INV/26-27/0001", within GST's 16 character limit.
+ * "CC/25-26/012" split into the prefix, the financial year and the running
+ * number. Numbers that carry no "25-26" segment (`GST-0041`) do not match.
+ */
+const FY_NUMBER = /^(.*?)\/(\d{2}-\d{2})\/(\d+)\s*$/;
+
+function splitByFinancialYear(number: string) {
+  const match = (number || "").match(FY_NUMBER);
+  if (!match) return undefined;
+  return { prefix: match[1], fy: match[2], digits: match[3], value: BigInt(match[3]) };
+}
+
+/**
+ * Highest running number of every financial year that has one, with the prefix
+ * and the padding it was written in.
+ */
+function seriesByYear(invoices: Pick<GstInvoice, "number">[]) {
+  const series = new Map<string, { prefix: string; digits: string; value: bigint }>();
+  for (const inv of invoices) {
+    const parsed = splitByFinancialYear(inv.number || "");
+    if (!parsed) continue;
+    const saved = series.get(parsed.fy);
+    if (!saved || parsed.value >= saved.value) {
+      series.set(parsed.fy, { prefix: parsed.prefix, digits: parsed.digits, value: parsed.value });
+    }
+  }
+  return series;
+}
+
+/**
+ * Next number after the highest saved one in the financial year of `dateISO`,
+ * keeping that number's prefix and padding: "CC/26-27/012" -> "CC/26-27/013".
+ *
+ * GST keeps one series per financial year, so a number from another year never
+ * pushes this year's count: with "INV/25-26/0123" and "INV/26-27/0001" saved,
+ * the next number is "INV/26-27/0002". When the year has nothing saved yet, the
+ * series is taken from the most recent year that has one, the year is swapped
+ * and the count restarts at 1 in the same padding: "CC/25-26/012" ->
+ * "CC/26-27/001", "INV/25-26/0123" -> "INV/26-27/0001". Numbers with no year in
+ * them ("GST-0041") keep counting on as they always did.
  */
 export function nextGstInvoiceNumber(invoices: Pick<GstInvoice, "number">[], dateISO = todayISO()): string {
   const fy = financialYear(dateISO);
   // nextInvoiceNumber only reads `number`.
-  return nextInvoiceNumber(invoices as Invoice[], fy ? `INV/${fy}/` : "INV", 4);
+  if (!fy) return nextInvoiceNumber(invoices as Invoice[], "INV", 4);
+
+  const series = seriesByYear(invoices);
+  const current = series.get(fy);
+  if (current) {
+    return `${current.prefix}/${fy}/${String(current.value + BigInt(1)).padStart(current.digits.length, "0")}`;
+  }
+
+  const latestYear = [...series.keys()].sort((a, b) => Number(b.slice(0, 2)) - Number(a.slice(0, 2)))[0];
+  if (latestYear) {
+    const latest = series.get(latestYear)!;
+    return `${latest.prefix}/${fy}/${String(1).padStart(latest.digits.length, "0")}`;
+  }
+
+  const undated = invoices.filter((inv) => !splitByFinancialYear(inv.number || ""));
+  return nextInvoiceNumber(undated as Invoice[], `INV/${fy}/`, 4);
 }
 
 export const DEFAULT_GST_SENDER: GstSender = {

@@ -189,6 +189,43 @@ describe("numbering", () => {
     );
   });
 
+  it("does not carry last year's count into the new financial year", () => {
+    expect(
+      nextGstInvoiceNumber([{ number: "INV/25-26/0123" }, { number: "INV/26-27/0001" }], "2026-12-09")
+    ).toBe("INV/26-27/0002");
+  });
+
+  it("starts the new year at 0001 when only last year's numbers are saved", () => {
+    expect(nextGstInvoiceNumber([{ number: "INV/25-26/0123" }], "2026-12-09")).toBe("INV/26-27/0001");
+  });
+
+  it("carries a custom prefix into the new year, restarting at 1 in the same padding", () => {
+    const next = nextGstInvoiceNumber([{ number: "CC/25-26/012" }], "2026-04-05");
+    expect(next).toBe("CC/26-27/001");
+    expect(isValidGstInvoiceNumber(next)).toBe(true);
+  });
+
+  it("takes the series from the most recent year when several are saved", () => {
+    expect(
+      nextGstInvoiceNumber([{ number: "INV/24-25/0008" }, { number: "CC/25-26/012" }], "2026-04-05")
+    ).toBe("CC/26-27/001");
+  });
+
+  it("counts on numbers that carry no year, as before", () => {
+    expect(nextGstInvoiceNumber([{ number: "GST-0041" }], "2026-12-09")).toBe("GST-0042");
+  });
+
+  it("starts the year from a saved series rather than from an undated number", () => {
+    expect(nextGstInvoiceNumber([{ number: "GST-0041" }, { number: "INV/25-26/0123" }], "2026-12-09")).toBe(
+      "INV/26-27/0001"
+    );
+  });
+
+  it("keeps the current year's count on the last day of the year and resets the day after", () => {
+    expect(nextGstInvoiceNumber([{ number: "INV/26-27/0009" }], "2027-03-31")).toBe("INV/26-27/0010");
+    expect(nextGstInvoiceNumber([{ number: "INV/26-27/0009" }], "2027-04-01")).toBe("INV/27-28/0001");
+  });
+
   it("names the PDF after the number", () => {
     expect(gstInvoiceFileName({ number: "INV/26-27/0001" })).toBe("tax-invoice-INV-26-27-0001.pdf");
   });
