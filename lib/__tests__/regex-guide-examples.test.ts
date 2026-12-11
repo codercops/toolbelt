@@ -50,6 +50,12 @@ describe("regex guide: flags", () => {
     expect(texts("\\d+", "gy", "123 456")).toEqual(["123"]);
   });
 
+  it("v adds Unicode set notation", () => {
+    expect(texts("[\\p{L}--[a-z]]", "v", "abcÉf")).toEqual(["É"]);
+    expect(texts("[\\p{L}--[a-z]]", "v", "abcf")).toEqual([]);
+    expect(compileRegex("a", "uv").ok).toBe(false);
+  });
+
   it("d and v are valid JavaScript flags too", () => {
     expect(compileRegex("a", "d").ok).toBe(true);
     expect(compileRegex("a", "v").ok).toBe(true);

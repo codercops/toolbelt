@@ -522,13 +522,13 @@ export const GUIDES: Guide[] = [
     ogDescription:
       "A practical guide to testing JavaScript regexes: flags, capture groups, replacement tokens, empty matches, escaping and catastrophic backtracking.",
     publishedAt: "2026-10-26",
-    updatedAt: "2026-10-26",
+    updatedAt: "2026-12-01",
     readingTime: "8 min read",
     totalTime: "PT8M",
     steps: [
       {
         name: "Write the pattern and choose flags",
-        text: "Type the pattern without the surrounding slashes and switch on the flags you need: g for every match, i to ignore case, and m, s, u or y when the text calls for them.",
+        text: "Type the pattern without the surrounding slashes and switch on the flags you need: g for every match, i to ignore case, and m, s, u, v or y when the text calls for them.",
         url: "#step-1",
       },
       {
