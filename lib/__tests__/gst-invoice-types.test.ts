@@ -54,6 +54,11 @@ describe("formatRate", () => {
     expect(formatRate(1235, "JPY")).toBe("¥1,235");
   });
 
+  it("keeps extra decimals in the fallback for an unknown currency code", () => {
+    expect(formatRate(0.0075, "NOPE")).toBe("NOPE 0.0075");
+    expect(formatRate(19.99, "NOPE")).toBe("NOPE 19.99");
+  });
+
   it("keeps amount calculation using the full rate", () => {
     const t = computeGstTotals({
       items: items([0.125, 10000]),

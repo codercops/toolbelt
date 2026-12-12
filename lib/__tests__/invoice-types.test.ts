@@ -71,6 +71,12 @@ describe("formatRate", () => {
     expect(formatRate(-200, "USD")).toBe("-$200.00");
   });
 
+  it("keeps extra decimals in the fallback for an unknown currency code", () => {
+    expect(formatRate(0.0075, "NOPE")).toBe("NOPE 0.0075");
+    expect(formatRate(19.99, "NOPE")).toBe("NOPE 19.99");
+    expect(formatRate(2000, "NOPE")).toBe("NOPE 2000.00");
+  });
+
   it("keeps amount calculation using the full rate", () => {
     const t = computeTotals({ items: items([0.0075, 10000]), taxRate: 0, currency: "USD" });
     expect(t.subtotal).toBe(75);

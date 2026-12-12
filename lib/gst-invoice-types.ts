@@ -199,7 +199,10 @@ export function formatRate(rate: number, currency: string): string {
       maximumFractionDigits: Math.max(min, 6),
     }).format(value);
   } catch {
-    return `${value < 0 ? "-" : ""}${code} ${Math.abs(value).toFixed(Math.max(min, 2))}`.trim();
+    // Keep the sub-cent precision here too, not just in the Intl path.
+    const [whole, fraction = ""] = Math.abs(value).toFixed(Math.max(min, 6)).split(".");
+    const kept = fraction.slice(0, min) + fraction.slice(min).replace(/0+$/, "");
+    return `${value < 0 ? "-" : ""}${code} ${whole}${kept ? `.${kept}` : ""}`.trim();
   }
 }
 
