@@ -185,6 +185,24 @@ export function formatMoney(amount: number, currency: string): string {
   }
 }
 
+/** Format a per-unit rate: keeps at least the currency's minor digits and reveals up to 6 decimals when the rate needs them. */
+export function formatRate(rate: number, currency: string): string {
+  const value = Number.isFinite(rate) ? rate : 0;
+  const code = (currency || "INR").toUpperCase();
+  const min = currencyMinorDigits(code);
+  try {
+    return new Intl.NumberFormat(code === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "symbol",
+      minimumFractionDigits: min,
+      maximumFractionDigits: Math.max(min, 6),
+    }).format(value);
+  } catch {
+    return `${value < 0 ? "-" : ""}${code} ${Math.abs(value).toFixed(Math.max(min, 2))}`.trim();
+  }
+}
+
 /** "INR ₹1,18,000.00". */
 export function formatMoneyWithCode(amount: number, currency: string): string {
   const code = (currency || "INR").toUpperCase();

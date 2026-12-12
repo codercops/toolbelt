@@ -8,6 +8,7 @@ import {
   exportDeclaration,
   financialYear,
   formatMoney,
+  formatRate,
   gstDetailLines,
   gstInvoiceFileName,
   nextGstInvoiceNumber,
@@ -40,6 +41,33 @@ function totals(
     sender: { gstin: opts.gstin ?? UP_GSTIN },
   });
 }
+
+describe("formatRate", () => {
+  it("keeps extra decimals for small per-unit rates with Indian grouping for INR", () => {
+    expect(formatRate(0.125, "INR")).toBe("₹0.125");
+    expect(formatRate(0.0075, "INR")).toBe("₹0.0075");
+  });
+
+  it("keeps normal INR and JPY rates looking the same", () => {
+    expect(formatRate(250000, "INR")).toBe("₹2,50,000.00");
+    expect(formatRate(1234.5, "JPY")).toBe("¥1,234.5");
+    expect(formatRate(1235, "JPY")).toBe("¥1,235");
+  });
+
+  it("keeps amount calculation using the full rate", () => {
+    const t = computeGstTotals({
+      items: items([0.125, 10000]),
+      gstRate: 0,
+      currency: "INR",
+      placeOfSupply: "09",
+      exportUnderLut: false,
+      reverseCharge: false,
+      sender: { gstin: "09ABCDE1234F1ZY" },
+    });
+    expect(t.taxableValue).toBe(1250);
+    expect(formatMoney(t.taxableValue, "INR")).toBe("₹1,250.00");
+  });
+});
 
 describe("computeGstTotals", () => {
   it("splits into CGST and SGST inside one state", () => {
