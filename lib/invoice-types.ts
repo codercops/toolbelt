@@ -121,6 +121,27 @@ export function formatMoney(amount: number, currency: string): string {
   }
 }
 
+/** Format a per-unit rate: keeps at least the currency's minor digits and reveals up to 6 decimals when the rate needs them. */
+export function formatRate(rate: number, currency: string): string {
+  const value = Number.isFinite(rate) ? rate : 0;
+  const code = (currency || "USD").toUpperCase();
+  const min = currencyMinorDigits(code);
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "symbol",
+      minimumFractionDigits: min,
+      maximumFractionDigits: Math.max(min, 6),
+    }).format(value);
+  } catch {
+    // Keep the sub-cent precision here too, not just in the Intl path.
+    const [whole, fraction = ""] = Math.abs(value).toFixed(Math.max(min, 6)).split(".");
+    const kept = fraction.slice(0, min) + fraction.slice(min).replace(/0+$/, "");
+    return `${value < 0 ? "-" : ""}${code} ${whole}${kept ? `.${kept}` : ""}`.trim();
+  }
+}
+
 /** "USD $1,800.00" — currency code, a space, then the symbol amount. */
 export function formatMoneyWithCode(amount: number, currency: string): string {
   const code = (currency || "USD").toUpperCase();

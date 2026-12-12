@@ -6,6 +6,7 @@ import {
   exportDeclaration,
   formatMoney,
   formatMoneyWithCode,
+  formatRate,
   gstDetailLines,
   taxLineLabel,
   type GstInvoice,
@@ -105,7 +106,7 @@ export function GstInvoicePreview({ invoice }: GstInvoicePreviewProps) {
                 </td>
                 <td className="text-left py-3 px-2 align-top tabular-nums text-[#111827]">{item.hsn}</td>
                 <td className="text-right py-3 px-2 align-top tabular-nums whitespace-nowrap text-[#111827]">
-                  {formatMoney(item.rate, currency)}
+                  {formatRate(item.rate, currency)}
                 </td>
                 <td className="text-right py-3 px-2 align-top tabular-nums text-[#111827]">{item.qty}</td>
                 <td className="text-right py-3 pl-2 align-top tabular-nums whitespace-nowrap text-[#111827]">

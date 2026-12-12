@@ -5,6 +5,7 @@ import {
   DEFAULT_SENDER,
   emptyInvoice,
   formatMoney,
+  formatRate,
   roundTo,
   nextInvoiceNumber,
   placeholderInvoice,
@@ -50,6 +51,36 @@ describe("roundTo", () => {
         expect(actual).toBe(expected);
       }
     }
+  });
+});
+
+describe("formatRate", () => {
+  it("keeps extra decimals for small per-unit rates", () => {
+    expect(formatRate(0.0075, "USD")).toBe("$0.0075");
+    expect(formatRate(0.125, "USD")).toBe("$0.125");
+  });
+
+  it("shows JPY rates with extra decimals only when needed", () => {
+    expect(formatRate(1234.5, "JPY")).toBe("¥1,234.5");
+    expect(formatRate(1235, "JPY")).toBe("¥1,235");
+  });
+
+  it("keeps normal rates looking the same", () => {
+    expect(formatRate(19.99, "USD")).toBe("$19.99");
+    expect(formatRate(2000, "USD")).toBe("$2,000.00");
+    expect(formatRate(-200, "USD")).toBe("-$200.00");
+  });
+
+  it("keeps extra decimals in the fallback for an unknown currency code", () => {
+    expect(formatRate(0.0075, "NOPE")).toBe("NOPE 0.0075");
+    expect(formatRate(19.99, "NOPE")).toBe("NOPE 19.99");
+    expect(formatRate(2000, "NOPE")).toBe("NOPE 2000.00");
+  });
+
+  it("keeps amount calculation using the full rate", () => {
+    const t = computeTotals({ items: items([0.0075, 10000]), taxRate: 0, currency: "USD" });
+    expect(t.subtotal).toBe(75);
+    expect(formatMoney(t.subtotal, "USD")).toBe("$75.00");
   });
 });
 
