@@ -191,38 +191,61 @@ export function formatMoneyWithCode(amount: number, currency: string): string {
   return `${code} ${formatMoney(amount, code)}`;
 }
 
+/** 2026 for any date from 1 April 2026 to 31 March 2027. */
+function financialYearStart(iso: string): number | undefined {
+  const [y, m] = (iso || "").split("-").map((p) => parseInt(p, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m)) return undefined;
+  return m >= 4 ? y : y - 1;
+}
+
+/** "26-27" for the year starting in 2026, or "2026-27" in the long form. */
+function formatFinancialYear(start: number, long: boolean): string {
+  const end = String((start + 1) % 100).padStart(2, "0");
+  return `${long ? String(start) : String(start % 100).padStart(2, "0")}-${end}`;
+}
+
 /** "26-27" for any date from 1 April 2026 to 31 March 2027. */
 export function financialYear(iso: string): string {
-  const [y, m] = (iso || "").split("-").map((p) => parseInt(p, 10));
-  if (!Number.isFinite(y) || !Number.isFinite(m)) return "";
-  const start = m >= 4 ? y : y - 1;
-  return `${String(start % 100).padStart(2, "0")}-${String((start + 1) % 100).padStart(2, "0")}`;
+  const start = financialYearStart(iso);
+  return start === undefined ? "" : formatFinancialYear(start, false);
 }
 
 /**
- * "CC/25-26/012" split into the prefix, the financial year and the running
- * number. Numbers that carry no "25-26" segment (`GST-0041`) do not match.
+ * "CC/25-26/012" or "CC/2025-26/012" split into the prefix, the financial year
+ * and the running number. The middle part only counts as a financial year when
+ * the second number is the year after the first, so a year and a month
+ * ("INV/26-12/0007", "INV/2026-12/0007") does not match, just like a number
+ * with no year in it ("GST-0041").
  */
-const FY_NUMBER = /^(.*?)\/(\d{2}-\d{2})\/(\d+)\s*$/;
+const FY_NUMBER = /^(.*?)\/(\d{2}|\d{4})-(\d{2})\/(\d+)\s*$/;
 
 function splitByFinancialYear(number: string) {
   const match = (number || "").match(FY_NUMBER);
   if (!match) return undefined;
-  return { prefix: match[1], fy: match[2], digits: match[3], value: BigInt(match[3]) };
+  const start = Number(match[2]);
+  if ((start + 1) % 100 !== Number(match[3])) return undefined;
+  return {
+    prefix: match[1],
+    // Keyed by the short form, so "25-26" and "2025-26" are one series.
+    fy: formatFinancialYear(start, false),
+    long: match[2].length === 4,
+    digits: match[4],
+    value: BigInt(match[4]),
+  };
 }
 
 /**
- * Highest running number of every financial year that has one, with the prefix
- * and the padding it was written in.
+ * Highest running number of every financial year that has one, with the prefix,
+ * the padding and the year form it was written in.
  */
 function seriesByYear(invoices: Pick<GstInvoice, "number">[]) {
-  const series = new Map<string, { prefix: string; digits: string; value: bigint }>();
+  const series = new Map<string, { prefix: string; digits: string; long: boolean; value: bigint }>();
   for (const inv of invoices) {
     const parsed = splitByFinancialYear(inv.number || "");
     if (!parsed) continue;
     const saved = series.get(parsed.fy);
     if (!saved || parsed.value >= saved.value) {
-      series.set(parsed.fy, { prefix: parsed.prefix, digits: parsed.digits, value: parsed.value });
+      series.set(parsed.fy, { prefix: parsed.prefix, digits: parsed.digits, long: parsed.long, value: parsed.value });
     }
   }
   return series;
@@ -230,31 +253,36 @@ function seriesByYear(invoices: Pick<GstInvoice, "number">[]) {
 
 /**
  * Next number after the highest saved one in the financial year of `dateISO`,
- * keeping that number's prefix and padding: "CC/26-27/012" -> "CC/26-27/013".
+ * keeping that number's prefix, padding and year form: "CC/26-27/012" ->
+ * "CC/26-27/013", "INV/2026-27/0007" -> "INV/2026-27/0008".
  *
  * GST keeps one series per financial year, so a number from another year never
  * pushes this year's count: with "INV/25-26/0123" and "INV/26-27/0001" saved,
- * the next number is "INV/26-27/0002". When the year has nothing saved yet, the
- * series is taken from the most recent year that has one, the year is swapped
- * and the count restarts at 1 in the same padding: "CC/25-26/012" ->
- * "CC/26-27/001", "INV/25-26/0123" -> "INV/26-27/0001". Numbers with no year in
- * them ("GST-0041") keep counting on as they always did.
+ * the next number is "INV/26-27/0002". "26-27" and "2026-27" are the same year,
+ * and the highest number of the two decides the form. When the year has nothing
+ * saved yet, the series is taken from the most recent year that has one, the
+ * year is swapped and the count restarts at 1 in the same padding: "CC/25-26/012"
+ * -> "CC/26-27/001", "INV/2025-26/0123" -> "INV/2026-27/0001". Numbers with no
+ * year in them ("GST-0041", or a year and a month like "INV/26-12/0007") keep
+ * counting on as they always did.
  */
 export function nextGstInvoiceNumber(invoices: Pick<GstInvoice, "number">[], dateISO = todayISO()): string {
-  const fy = financialYear(dateISO);
+  const start = financialYearStart(dateISO);
   // nextInvoiceNumber only reads `number`.
-  if (!fy) return nextInvoiceNumber(invoices as Invoice[], "INV", 4);
+  if (start === undefined) return nextInvoiceNumber(invoices as Invoice[], "INV", 4);
+  const fy = formatFinancialYear(start, false);
 
   const series = seriesByYear(invoices);
   const current = series.get(fy);
   if (current) {
-    return `${current.prefix}/${fy}/${String(current.value + BigInt(1)).padStart(current.digits.length, "0")}`;
+    const next = String(current.value + BigInt(1)).padStart(current.digits.length, "0");
+    return `${current.prefix}/${formatFinancialYear(start, current.long)}/${next}`;
   }
 
   const latestYear = [...series.keys()].sort((a, b) => Number(b.slice(0, 2)) - Number(a.slice(0, 2)))[0];
   if (latestYear) {
     const latest = series.get(latestYear)!;
-    return `${latest.prefix}/${fy}/${String(1).padStart(latest.digits.length, "0")}`;
+    return `${latest.prefix}/${formatFinancialYear(start, latest.long)}/${String(1).padStart(latest.digits.length, "0")}`;
   }
 
   const undated = invoices.filter((inv) => !splitByFinancialYear(inv.number || ""));
