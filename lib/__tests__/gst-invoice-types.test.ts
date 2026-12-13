@@ -226,6 +226,40 @@ describe("numbering", () => {
     expect(nextGstInvoiceNumber([{ number: "INV/26-27/0009" }], "2027-04-01")).toBe("INV/27-28/0001");
   });
 
+  it("reads a four-digit start year as a financial year and keeps that form", () => {
+    const next = nextGstInvoiceNumber([{ number: "INV/2025-26/0123" }], "2026-12-12");
+    expect(next).toBe("INV/2026-27/0001");
+    expect(isValidGstInvoiceNumber(next)).toBe(true);
+  });
+
+  it("counts on a four-digit year series once the new year has a number", () => {
+    expect(
+      nextGstInvoiceNumber([{ number: "INV/2025-26/0123" }, { number: "INV/2026-27/0001" }], "2026-12-12")
+    ).toBe("INV/2026-27/0002");
+  });
+
+  it("keeps both forms of a year in one series, in the form of the highest number", () => {
+    expect(
+      nextGstInvoiceNumber([{ number: "INV/26-27/0004" }, { number: "INV/2026-27/0007" }], "2026-12-12")
+    ).toBe("INV/2026-27/0008");
+    expect(
+      nextGstInvoiceNumber([{ number: "INV/2026-27/0004" }, { number: "INV/26-27/0007" }], "2026-12-12")
+    ).toBe("INV/26-27/0008");
+  });
+
+  it("resets a four-digit year series on 1 April", () => {
+    expect(nextGstInvoiceNumber([{ number: "INV/2026-27/0009" }], "2027-03-31")).toBe("INV/2026-27/0010");
+    expect(nextGstInvoiceNumber([{ number: "INV/2026-27/0009" }], "2027-04-01")).toBe("INV/2027-28/0001");
+  });
+
+  it.each([
+    ["INV/26-12/0007", "INV/26-12/0008"],
+    ["INV/2026-12/0007", "INV/2026-12/0008"],
+    ["INV/25-27/0007", "INV/25-27/0008"],
+  ])("counts on %s, which is not a financial year, as a plain number", (saved, next) => {
+    expect(nextGstInvoiceNumber([{ number: saved }], "2026-12-12")).toBe(next);
+  });
+
   it("names the PDF after the number", () => {
     expect(gstInvoiceFileName({ number: "INV/26-27/0001" })).toBe("tax-invoice-INV-26-27-0001.pdf");
   });
