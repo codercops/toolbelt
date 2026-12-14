@@ -2,7 +2,7 @@
 // Shared by the client UI, the on-screen preview, and the jsPDF renderer.
 // Separate from the plain invoice generator so the two can change on their own.
 
-import { currencyMinorDigits, lineAmount, nextInvoiceNumber, roundTo, todayISO, uid, type Invoice } from "./invoice-types";
+import { currencyMinorDigits, lineAmount, nextInvoiceNumber, rateFractionDigits, roundTo, todayISO, uid, type Invoice } from "./invoice-types";
 import { EXPORT_PLACE, placeOfSupplyLabel, stateFromGstin, stateTaxLabel, supplyKind } from "./gst";
 
 export interface GstLineItem {
@@ -189,6 +189,24 @@ export function formatMoney(amount: number, currency: string): string {
 export function formatMoneyWithCode(amount: number, currency: string): string {
   const code = (currency || "INR").toUpperCase();
   return `${code} ${formatMoney(amount, code)}`;
+}
+
+/** "₹0.125" / "₹1,18,000.00" — a unit rate, keeping the decimals the rate needs. */
+export function formatRate(rate: number, currency: string): string {
+  const value = Number.isFinite(rate) ? rate : 0;
+  const code = (currency || "INR").toUpperCase();
+  const digits = rateFractionDigits(value, code);
+  try {
+    return new Intl.NumberFormat(code === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "symbol",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
+  } catch {
+    return `${value < 0 ? "-" : ""}${code} ${Math.abs(value).toFixed(digits)}`.trim();
+  }
 }
 
 /** 2026 for any date from 1 April 2026 to 31 March 2027. */
