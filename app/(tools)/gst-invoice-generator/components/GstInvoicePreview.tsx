@@ -84,42 +84,46 @@ export function GstInvoicePreview({ invoice }: GstInvoicePreviewProps) {
           </div>
         </div>
 
-        {/* Line items */}
-        <table className="w-full mt-9 border-collapse">
-          <thead>
-            <tr className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#111827] border-t-2 border-b-2 border-[#1f2937]">
-              <th className="text-left py-2.5 pr-2">Description</th>
-              <th className="text-left py-2.5 px-2 whitespace-nowrap">HSN/SAC</th>
-              <th className="text-right py-2.5 px-2 whitespace-nowrap">Rate</th>
-              <th className="text-right py-2.5 px-2">Qty</th>
-              <th className="text-right py-2.5 pl-2 whitespace-nowrap">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.items.map((item, i) => (
-              <tr
-                key={item.id}
-                className={i < invoice.items.length - 1 ? "border-b border-dashed border-[#d1d5db]" : ""}
-              >
-                <td className="text-left py-3 pr-2 align-top text-[#111827] break-words">
-                  {item.description || <span className="text-[#9ca3af]">—</span>}
-                </td>
-                <td className="text-left py-3 px-2 align-top tabular-nums text-[#111827]">{item.hsn}</td>
-                <td className="text-right py-3 px-2 align-top tabular-nums whitespace-nowrap text-[#111827]">
-                  {formatRate(item.rate, currency)}
-                </td>
-                <td className="text-right py-3 px-2 align-top tabular-nums text-[#111827]">{item.qty}</td>
-                <td className="text-right py-3 pl-2 align-top tabular-nums whitespace-nowrap text-[#111827]">
-                  {formatMoney(roundTo(lineAmount(item), currencyMinorDigits(currency)), currency)}
-                </td>
+        {/* Line items. On a phone the table can be wider than the card, so it scrolls sideways
+            instead of being cut off by the card's overflow-hidden. */}
+        <div className="mt-9 overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#111827] border-t-2 border-b-2 border-[#1f2937]">
+                <th className="text-left py-2.5 pr-1.5 sm:pr-2">Description</th>
+                <th className="text-left py-2.5 px-1.5 sm:px-2 whitespace-nowrap">HSN/SAC</th>
+                <th className="text-right py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Rate</th>
+                <th className="text-right py-2.5 px-1.5 sm:px-2">Qty</th>
+                <th className="text-right py-2.5 pl-1.5 sm:pl-2 whitespace-nowrap">Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {invoice.items.map((item, i) => (
+                <tr
+                  key={item.id}
+                  className={i < invoice.items.length - 1 ? "border-b border-dashed border-[#d1d5db]" : ""}
+                >
+                  <td className="text-left py-3 pr-1.5 sm:pr-2 align-top text-[#111827] break-words">
+                    {item.description || <span className="text-[#9ca3af]">—</span>}
+                  </td>
+                  <td className="text-left py-3 px-1.5 sm:px-2 align-top tabular-nums text-[#111827]">{item.hsn}</td>
+                  <td className="text-right py-3 px-1.5 sm:px-2 align-top tabular-nums whitespace-nowrap text-[#111827]">
+                    {formatRate(item.rate, currency)}
+                  </td>
+                  <td className="text-right py-3 px-1.5 sm:px-2 align-top tabular-nums text-[#111827]">{item.qty}</td>
+                  <td className="text-right py-3 pl-1.5 sm:pl-2 align-top tabular-nums whitespace-nowrap text-[#111827]">
+                    {formatMoney(roundTo(lineAmount(item), currencyMinorDigits(currency)), currency)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <div className="border-t border-[#e5e7eb]" />
 
-        {/* Totals, with the amount in words and the export line beside them */}
-        <div className="flex justify-end gap-6 mt-5">
+        {/* Totals, with the amount in words and the export line beside them (above them on a phone,
+            where there is no room for both side by side) */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:justify-end sm:gap-6 mt-5">
           {words || declaration ? (
             <div className="min-w-0 flex-1 space-y-2 text-[#4b5563]">
               {words ? (
@@ -133,7 +137,7 @@ export function GstInvoicePreview({ invoice }: GstInvoicePreviewProps) {
               {declaration ? <p className="font-semibold text-[#111827] break-words">{declaration}</p> : null}
             </div>
           ) : null}
-          <div className="w-full max-w-[280px]">
+          <div className="w-full sm:max-w-[280px]">
             <TotalRow label="TAXABLE VALUE" value={formatMoney(taxableValue, currency)} />
             {taxLines.map((line) => (
               <TotalRow key={line.label} label={taxLineLabel(line).toUpperCase()} value={formatMoney(line.amount, currency)} />
