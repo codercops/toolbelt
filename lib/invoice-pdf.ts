@@ -7,6 +7,7 @@ import {
   formatDate,
   formatMoney,
   formatMoneyWithCode,
+  formatRate,
   invoiceFileName,
   lineAmount,
   type Invoice,
@@ -216,7 +217,7 @@ export async function downloadInvoicePdf(invoice: Invoice): Promise<void> {
     doc.setTextColor(...INK);
     const descLines = doc.splitTextToSize(item.description || "—", DESC_MAX_W) as string[];
     doc.text(descLines, DESC_LEFT, y);
-    doc.text(formatMoney(item.rate, currency), COL_RATE, y, { align: "right" });
+    doc.text(formatRate(item.rate, currency), COL_RATE, y, { align: "right" });
     doc.text(String(item.qty), COL_QTY, y, { align: "right" });
     doc.text(formatMoney(roundTo(lineAmount(item), currencyMinorDigits(currency)), currency),COL_AMOUNT,y,{ align: "right" });
 

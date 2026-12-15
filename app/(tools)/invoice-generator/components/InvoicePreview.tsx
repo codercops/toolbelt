@@ -5,6 +5,7 @@ import {
   formatDate,
   formatMoney,
   formatMoneyWithCode,
+  formatRate,
   lineAmount,
   type Invoice,
   roundTo,
@@ -98,7 +99,7 @@ export function InvoicePreview({ invoice }: InvoicePreviewProps) {
                   {item.description || <span className="text-[#9ca3af]">—</span>}
                 </td>
                 <td className="text-right py-3 px-2 align-top tabular-nums whitespace-nowrap text-[#111827]">
-                  {formatMoney(item.rate, currency)}
+                  {formatRate(item.rate, currency)}
                 </td>
                 <td className="text-right py-3 px-2 align-top tabular-nums text-[#111827]">
                   {item.qty}
