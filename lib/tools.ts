@@ -563,7 +563,7 @@ export const TOOLS: Tool[] = [
       },
       {
         q: "What does the inspector show?",
-        a: "It identifies the UUID version and variant. For UUID v7, it also displays the encoded Unix timestamp in milliseconds and as a date.",
+        a: "It identifies the UUID version and variant. For UUID v7, it displays the encoded Unix timestamp in milliseconds and as a date; for RFC 9562 UUID v1 and v6, it also decodes the timestamp, clock sequence, and node identifier.",
       },
       {
         q: "Are my UUIDs sent to a server?",

@@ -11,22 +11,50 @@ export interface UuidFormatOptions {
 
 export type UuidVariant = "ncs" | "rfc" | "microsoft" | "future";
 
+export interface UuidGregorianFields {
+  timestamp100ns: string;
+  unixMilliseconds: number;
+  utc: string;
+  clockSequence: number;
+  node: string;
+}
+
 export type UuidInspection =
   | {
       ok: true;
       version: number;
       variant: UuidVariant;
       timestampMs?: number;
-      v1?: {
-        timestamp100ns: string;
-        unixMilliseconds: number;
-        utc: string;
-        clockSequence: number;
-        node: string;
-      };
+      v1?: UuidGregorianFields;
+      v6?: UuidGregorianFields;
       special?: "nil" | "max";
     }
   | { ok: false };
+
+const GREGORIAN_EPOCH_TICKS = BigInt("122192928000000000");
+const TICKS_PER_MS = BigInt(10000);
+
+/** Decode a 60-bit Gregorian timestamp, 14-bit clock sequence, and 48-bit node for RFC v1/v6 UUIDs. */
+function decodeGregorianFields(
+  timestampHex: string,
+  bytes: Uint8Array,
+  normalized: string,
+): UuidGregorianFields {
+  const timestamp = BigInt(`0x${timestampHex}`);
+  const unixTicks = timestamp - GREGORIAN_EPOCH_TICKS;
+  // Floor negative times too, so the displayed millisecond contains the instant.
+  const milliseconds =
+    unixTicks / TICKS_PER_MS -
+    (unixTicks < BigInt(0) && unixTicks % TICKS_PER_MS !== BigInt(0) ? BigInt(1) : BigInt(0));
+  const unixMilliseconds = Number(milliseconds);
+  return {
+    timestamp100ns: timestamp.toString(),
+    unixMilliseconds,
+    utc: new Date(unixMilliseconds).toISOString(),
+    clockSequence: ((bytes[8] & 0x3f) << 8) | bytes[9],
+    node: normalized.slice(20).toLowerCase(),
+  };
+}
 
 function validateRandom(random: Uint8Array): void {
   if (random.length !== UUID_BYTES) {
@@ -111,22 +139,12 @@ export function inspectUuid(text: string): UuidInspection {
     ...(isMax ? { special: "max" as const } : {}),
   };
   if (version === 1 && variant === "rfc") {
-    const timestamp = BigInt(`0x${normalized.slice(13, 16)}${normalized.slice(8, 12)}${normalized.slice(0, 8)}`);
-    const unixTicks = timestamp - BigInt("122192928000000000");
-    const ticksPerMs = BigInt(10000);
-    // Floor negative times too, so the displayed millisecond contains the instant.
-    const milliseconds = unixTicks / ticksPerMs - (unixTicks < BigInt(0) && unixTicks % ticksPerMs !== BigInt(0) ? BigInt(1) : BigInt(0));
-    const unixMilliseconds = Number(milliseconds);
-    return {
-      ...result,
-      v1: {
-        timestamp100ns: timestamp.toString(),
-        unixMilliseconds,
-        utc: new Date(unixMilliseconds).toISOString(),
-        clockSequence: ((bytes[8] & 0x3f) << 8) | bytes[9],
-        node: normalized.slice(20).toLowerCase(),
-      },
-    };
+    const timestampHex = `${normalized.slice(13, 16)}${normalized.slice(8, 12)}${normalized.slice(0, 8)}`;
+    return { ...result, v1: decodeGregorianFields(timestampHex, bytes, normalized) };
+  }
+  if (version === 6 && variant === "rfc") {
+    const timestampHex = `${normalized.slice(0, 8)}${normalized.slice(8, 12)}${normalized.slice(13, 16)}`;
+    return { ...result, v6: decodeGregorianFields(timestampHex, bytes, normalized) };
   }
   if (version === 7) {
     let timestampMs = 0;

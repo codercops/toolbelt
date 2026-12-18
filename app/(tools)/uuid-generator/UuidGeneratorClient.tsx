@@ -32,6 +32,8 @@ function InspectionResult({ result }: { result: UuidInspection }) {
     );
   }
 
+  const gregorian = result.v1 ?? result.v6;
+
   return (
     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div className="rounded-xl border border-[var(--hairline)] bg-[var(--bg-soft)] p-3">
@@ -59,14 +61,14 @@ function InspectionResult({ result }: { result: UuidInspection }) {
           </dd>
         </div>
       )}
-      {result.v1 && (
+      {gregorian && (
         <>
           {[
-            ["UUID v1 UTC date (millisecond precision)", result.v1.utc],
-            ["Unix milliseconds (floored to the containing millisecond)", result.v1.unixMilliseconds.toString()],
-            ["UUID timestamp (100-nanosecond intervals since 1582-10-15)", result.v1.timestamp100ns],
-            ["Clock sequence (14 bits)", result.v1.clockSequence.toString()],
-            ["Node identifier (48-bit hexadecimal)", result.v1.node],
+            [`UUID v${result.version} UTC date (millisecond precision)`, gregorian.utc],
+            ["Unix milliseconds (floored to the containing millisecond)", gregorian.unixMilliseconds.toString()],
+            ["UUID timestamp (100-nanosecond intervals since 1582-10-15)", gregorian.timestamp100ns],
+            ["Clock sequence (14 bits)", gregorian.clockSequence.toString()],
+            ["Node identifier (48-bit hexadecimal)", gregorian.node],
           ].map(([label, value]) => (
             <div key={label} className="rounded-xl border border-[var(--hairline)] bg-[var(--bg-soft)] p-3">
               <dt className="text-xs text-[var(--fg-muted)]">{label}</dt>
