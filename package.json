@@ -55,7 +55,7 @@
     "lighthouse": "npx --yes @lhci/cli@0.14.x collect && (npx --yes @lhci/cli@0.14.x assert || true) && node scripts/lighthouse-summary.mjs"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.8",
+    "@cfworker/json-schema": "^4.1.9",
     "@opennextjs/cloudflare": "^1.21.0",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
