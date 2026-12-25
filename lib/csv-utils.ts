@@ -550,11 +550,7 @@ export function csvToJson(header: string[], rows: string[][]): Record<string, st
   const keys = uniqueHeaders(header);
   return rows.map((row) => {
     const normalized = normalizeRow(row, keys.length);
-    const object: Record<string, string> = {};
-    keys.forEach((key, index) => {
-      object[key] = normalized[index] ?? "";
-    });
-    return object;
+    return Object.fromEntries(keys.map((key, index) => [key, normalized[index] ?? ""]));
   });
 }
 
