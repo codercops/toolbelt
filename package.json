@@ -1,6 +1,6 @@
 {
   "name": "toolbelt",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "private": true,
   "description": "A developer's toolbelt: fast, privacy-first browser tools: JSON formatter, JWT decoder, Base64, URL encoder, invoice generator, GST invoice generator, unicode inspector, text diff checker. By CODERCOPS.",
   "license": "MIT",
@@ -55,8 +55,8 @@
     "lighthouse": "npx --yes @lhci/cli@0.14.x collect && (npx --yes @lhci/cli@0.14.x assert || true) && node scripts/lighthouse-summary.mjs"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.8",
-    "@opennextjs/cloudflare": "^1.20.20",
+    "@cfworker/json-schema": "^4.1.9",
+    "@opennextjs/cloudflare": "^1.21.2",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
     "json5": "^2.2.3",
@@ -64,7 +64,7 @@
     "jspdf": "^4.2.1",
     "lossless-json": "^4.3.4",
     "lucide-react": "^0.468.0",
-    "marked": "^18.4.0",
+    "marked": "^18.4.2",
     "next": "^16.5.1",
     "prismjs": "^1.30.0",
     "react": "^19.3.1",
@@ -78,16 +78,16 @@
     "@types/dompurify": "^3.2.0",
     "@types/node": "^20",
     "@types/prismjs": "^1.26.6",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.1",
+    "eslint-config-next": "^16.5.3",
     "happy-dom": "^21.0.4",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "typescript": "^5",
     "vitest": "^4.1.12",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.176.0"
   },
   "overrides": {
     "@node-minify/core": {
@@ -100,7 +100,7 @@
       "minimatch": "^11.0.1"
     },
     "undici@7": "^7.30.1",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.2.1",
     "sharp": "^0.35.5"
   }
 }

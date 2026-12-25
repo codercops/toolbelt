@@ -8,6 +8,7 @@ import {
   exportDeclaration,
   formatMoney,
   formatMoneyWithCode,
+  formatRate,
   gstDetailLines,
   gstInvoiceFileName,
   taxLineLabel,
@@ -225,7 +226,7 @@ export async function downloadGstInvoicePdf(invoice: GstInvoice): Promise<void> 
     const descLines = doc.splitTextToSize(item.description || "—", DESC_MAX_W) as string[];
     doc.text(descLines, DESC_LEFT, y);
     if (item.hsn) doc.text(item.hsn, COL_HSN, y);
-    doc.text(formatMoney(item.rate, currency), COL_RATE, y, { align: "right" });
+    doc.text(formatRate(item.rate, currency), COL_RATE, y, { align: "right" });
     doc.text(String(item.qty), COL_QTY, y, { align: "right" });
     doc.text(formatMoney(roundTo(lineAmount(item), digits), currency), COL_AMOUNT, y, { align: "right" });
 

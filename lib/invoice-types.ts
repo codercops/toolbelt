@@ -127,6 +127,33 @@ export function formatMoneyWithCode(amount: number, currency: string): string {
   return `${code} ${formatMoney(amount, code)}`;
 }
 
+/** Decimals a rate needs: at least the currency's minor digits, up to 6 when the rate has more. */
+export function rateFractionDigits(rate: number, currency: string): number {
+  const value = Number.isFinite(rate) ? rate : 0;
+  const trimmed = roundTo(value, 6).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+  const dot = trimmed.indexOf(".");
+  const needed = dot === -1 ? 0 : trimmed.length - dot - 1;
+  return Math.min(6, Math.max(currencyMinorDigits(currency), needed));
+}
+
+/** "$0.0075" / "$19.99" — a unit rate, keeping the decimals the rate needs. */
+export function formatRate(rate: number, currency: string): string {
+  const value = Number.isFinite(rate) ? rate : 0;
+  const code = (currency || "USD").toUpperCase();
+  const digits = rateFractionDigits(value, code);
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "symbol",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
+  } catch {
+    return `${value < 0 ? "-" : ""}${code} ${Math.abs(value).toFixed(digits)}`.trim();
+  }
+}
+
 /** "Jul 1, 2026" from "2026-07-01", parsed as a local date (no timezone drift). */
 export function formatDate(iso: string): string {
   const parts = (iso || "").split("-").map((p) => parseInt(p, 10));

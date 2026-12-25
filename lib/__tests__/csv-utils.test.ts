@@ -213,6 +213,12 @@ describe("csvToJson", () => {
   it("pads missing cells with empty strings", () => {
     expect(csvToJson(["a", "b"], [["1"]])).toEqual([{ a: "1", b: "" }]);
   });
+
+  it("keeps a column named __proto__ as an own property", () => {
+    const [row] = csvToJson(["__proto__", "name"], [["polluted", "Ada"]]);
+    expect(Object.hasOwn(row, "__proto__")).toBe(true);
+    expect(JSON.stringify(row)).toBe('{"__proto__":"polluted","name":"Ada"}');
+  });
 });
 
 describe("csvToTypeScript", () => {

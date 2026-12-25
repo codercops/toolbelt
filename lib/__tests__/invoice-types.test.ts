@@ -5,6 +5,7 @@ import {
   DEFAULT_SENDER,
   emptyInvoice,
   formatMoney,
+  formatRate,
   roundTo,
   nextInvoiceNumber,
   placeholderInvoice,
@@ -209,5 +210,23 @@ describe("placeholderInvoice", () => {
 
   it("doesn't share the default sender object", () => {
     expect(placeholderInvoice().sender).not.toBe(DEFAULT_SENDER);
+  });
+});
+
+describe("formatRate", () => {
+  it("keeps the decimals a small rate needs instead of rounding it to a cent", () => {
+    expect(formatRate(0.0075, "USD")).toBe("$0.0075");
+    expect(formatRate(0.0000123, "USD")).toBe("$0.000012");
+  });
+
+  it("leaves rates that already fit the currency's digits as they were", () => {
+    expect(formatRate(19.99, "USD")).toBe("$19.99");
+    expect(formatRate(2000, "USD")).toBe("$2,000.00");
+    expect(formatRate(-200, "USD")).toBe("-$200.00");
+  });
+
+  it("uses the currency's minor digits as the floor, so a JPY rate can carry a decimal", () => {
+    expect(formatRate(1234.5, "JPY")).toBe("¥1,234.5");
+    expect(formatRate(1235, "JPY")).toBe("¥1,235");
   });
 });

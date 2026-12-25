@@ -8,6 +8,7 @@ import {
   exportDeclaration,
   financialYear,
   formatMoney,
+  formatRate,
   gstDetailLines,
   gstInvoiceFileName,
   nextGstInvoiceNumber,
@@ -293,5 +294,11 @@ describe("printed details", () => {
   it("formats rupees with Indian digit grouping and other currencies as usual", () => {
     expect(formatMoney(118000, "INR")).toBe("₹1,18,000.00");
     expect(formatMoney(1800, "USD")).toBe("$1,800.00");
+  });
+
+  it("formats a sub-cent rate with the decimals it needs and keeps Indian grouping", () => {
+    expect(formatRate(0.125, "INR")).toBe("₹0.125");
+    expect(formatRate(250000, "INR")).toBe("₹2,50,000.00");
+    expect(formatRate(19.99, "USD")).toBe("$19.99");
   });
 });
